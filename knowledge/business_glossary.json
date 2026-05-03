@@ -1,0 +1,35 @@
+{
+  "terms": {
+    "PD":   "Probability of Default — the likelihood a borrower will fail to meet obligations within a given horizon",
+    "LGD":  "Loss Given Default — the fraction of exposure expected to be lost if the obligor defaults",
+    "EAD":  "Exposure at Default — the outstanding balance expected at the time of default",
+    "ECL":  "Expected Credit Loss — PD × LGD × EAD, the IFRS 9 impairment measure",
+    "RWA":  "Risk-Weighted Assets — Basel III measure used to determine minimum capital requirements",
+    "NPL":  "Non-Performing Loan — a loan where the borrower has not made scheduled payments for 90+ days",
+    "WOE":  "Weight of Evidence — a monotonic transformation used in credit scorecards",
+    "IV":   "Information Value — a measure of the predictive power of a variable in credit scoring",
+    "CCF":  "Credit Conversion Factor — converts off-balance-sheet exposure to credit-equivalent on-balance-sheet amounts",
+    "SCRA": "Standardised Credit Risk Approach — Basel III method for risk-weighting exposures without internal models",
+    "KRI":  "Key Risk Indicator — a metric used to signal increasing risk in a process or portfolio",
+    "SAR":  "Suspicious Activity Report — mandatory report filed under AML regulations",
+    "KYC":  "Know Your Customer — identity verification and due-diligence process",
+    "CDD":  "Customer Due Diligence — the ongoing monitoring component of KYC",
+    "MTM":  "Mark-to-Market — valuation of a position at current market price",
+    "VaR":  "Value at Risk — maximum potential loss over a given time horizon at a specified confidence level",
+    "CVA":  "Credit Valuation Adjustment — adjustment to OTC derivative valuation for counterparty credit risk",
+    "LCR":  "Liquidity Coverage Ratio — Basel III requirement for sufficient high-quality liquid assets for 30-day stress",
+    "NSFR": "Net Stable Funding Ratio — Basel III requirement for stable funding over a one-year horizon"
+  },
+  "regulatory_frameworks": {
+    "Basel III":  "Global bank capital and liquidity standards set by the Basel Committee on Banking Supervision",
+    "IFRS 9":     "International accounting standard for financial instruments; replaces IAS 39",
+    "FRTB":       "Fundamental Review of the Trading Book — revised Basel market risk framework",
+    "MiFID II":   "Markets in Financial Instruments Directive II — EU regulation on investment services",
+    "CCAR":       "Comprehensive Capital Analysis and Review — US Federal Reserve annual stress-test programme",
+    "DFAST":      "Dodd-Frank Act Stress Testing — mandatory scenario-based capital adequacy test for large US banks",
+    "AML":        "Anti-Money Laundering — regulations to prevent financial institutions from facilitating money laundering",
+    "FATCA":      "Foreign Account Tax Compliance Act — US law requiring foreign institutions to report US persons' assets",
+    "EMIR":       "European Market Infrastructure Regulation — EU framework for OTC derivatives, CCPs and trade repositories",
+    "CRR/CRD IV": "Capital Requirements Regulation/Directive IV — EU implementation of Basel III"
+  }
+}

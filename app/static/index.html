@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#070d1a" />
+  <title>SAS Flow Diagram Agent</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:    #070d1a; --sur1: #0c1525; --sur2: #101e32; --sur3: #162540;
+      --bdr1:  #1a2d48; --bdr2: #213655;
+      --text:  #dde6f4; --text2:#8baac8; --muted:#4d6d93;
+      --accent:#3d8ef0; --a2:   #5ba3f5;
+      --c1:#6366f1; --c2:#3b82f6; --c3:#06b6d4;
+      --c4:#8b5cf6; --c5:#10b981; --c6:#f59e0b;
+      --radius:10px; --header-h:52px; --tabs-h:42px;
+    }
+
+    html { height: 100%; }
+    body {
+      min-height: 100%; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", sans-serif;
+      font-size: 14px; line-height: 1.5;
+      display: flex; flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ══ HEADER ══════════════════════════════════════════════════════ */
+    header {
+      height: var(--header-h); flex-shrink: 0;
+      background: var(--sur1); border-bottom: 1px solid var(--bdr1);
+      display: flex; align-items: center;
+      padding: 0 1rem; gap: 8px; z-index: 200;
+      position: sticky; top: 0;
+    }
+    .h-logo {
+      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      background: linear-gradient(135deg,#6366f1,#818cf8);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 900; color: #fff;
+      box-shadow: 0 0 14px rgba(99,102,241,.4);
+    }
+    .h-title { font-size: 14px; font-weight: 700; color: #edf2ff; white-space: nowrap; }
+    .h-badge {
+      font-size: 9px; font-weight: 800; letter-spacing: .07em;
+      background: linear-gradient(135deg,#6366f1,#818cf8); color: #fff;
+      padding: 2px 7px; border-radius: 999px; flex-shrink: 0;
+    }
+    .h-sep { flex: 1; }
+    .mode-toggle {
+      display: flex; background: var(--sur2); border: 1px solid var(--bdr1);
+      border-radius: 8px; padding: 2px; gap: 2px; flex-shrink: 0;
+    }
+    .mode-btn {
+      padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      cursor: pointer; color: var(--muted); border: none; background: transparent;
+      transition: all .15s; white-space: nowrap;
+    }
+    .mode-btn.on { background: linear-gradient(135deg,#6366f1,#3b82f6); color: #fff; }
+    .h-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e88; flex-shrink: 0; }
+    .h-online { font-size: 11px; color: var(--muted); display: none; }
+    @media (min-width: 640px) { .h-online { display: block; } }
+
+    /* ══ VIEW TABS ════════════════════════════════════════════════════ */
+    .view-tabs {
+      flex-shrink: 0; background: var(--sur1); border-bottom: 1px solid var(--bdr1);
+      display: flex; align-items: center; gap: 2px;
+      padding: 0 1rem; height: var(--tabs-h);
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      position: sticky; top: var(--header-h); z-index: 150;
+    }
+    .view-tabs::-webkit-scrollbar { display: none; }
+    .view-tab {
+      padding: 6px 14px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      cursor: pointer; color: var(--muted); border: 1px solid transparent;
+      background: transparent; white-space: nowrap; transition: all .15s;
+      flex-shrink: 0; -webkit-tap-highlight-color: transparent;
+    }
+    .view-tab.on  { background: var(--sur3); color: var(--text); border-color: var(--bdr2); }
+    .view-tab:hover:not(.on) { color: var(--text2); background: var(--sur2); }
+    .view-tabs.hidden { display: none; }
+
+    /* ══ BODY LAYOUT ══════════════════════════════════════════════════ */
+    /* Mobile: stacked; Desktop: side-by-side */
+    .app-body {
+      flex: 1; display: flex; flex-direction: column;
+    }
+    @media (min-width: 900px) {
+      body { overflow: hidden; height: 100%; }
+      .app-body { flex-direction: row; overflow: hidden; height: 100%; }
+    }
+
+    /* ══ INPUT PANEL ══════════════════════════════════════════════════ */
+    .in-panel {
+      background: var(--sur1); border-bottom: 1px solid var(--bdr1);
+      display: flex; flex-direction: column;
+    }
+    .in-toggle-btn {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .75rem 1rem; cursor: pointer; border: none; background: none;
+      color: var(--text2); font-size: 13px; font-weight: 600; width: 100%;
+      border-bottom: 1px solid var(--bdr1);
+    }
+    .in-toggle-btn .arrow { transition: transform .2s; font-size: 11px; color: var(--muted); }
+    .in-toggle-btn.collapsed .arrow { transform: rotate(-90deg); }
+    .in-scroll {
+      padding: 1rem; display: flex; flex-direction: column; gap: .9rem;
+      overflow: hidden; transition: max-height .3s ease;
+      max-height: 2000px;
+    }
+    .in-scroll.collapsed { max-height: 0; padding-top: 0; padding-bottom: 0; }
+
+    @media (min-width: 900px) {
+      .in-panel {
+        width: 340px; min-width: 300px; flex-shrink: 0;
+        border-bottom: none; border-right: 1px solid var(--bdr1);
+        overflow-y: auto;
+      }
+      .in-toggle-btn { display: none; }
+      .in-scroll { max-height: none !important; overflow: visible; }
+    }
+
+    /* ══ FORM ELEMENTS ════════════════════════════════════════════════ */
+    .section-lbl {
+      font-size: 9px; font-weight: 800; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    label.lbl { font-size: 11.5px; font-weight: 600; color: var(--text2); }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%; background: var(--sur2); border: 1px solid var(--bdr1);
+      border-radius: 8px; color: var(--text); padding: 9px 11px;
+      font-size: 13px; outline: none; font-family: inherit;
+      transition: border-color .15s, box-shadow .15s;
+      -webkit-appearance: none; appearance: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent); box-shadow: 0 0 0 3px rgba(61,142,240,.13);
+    }
+    select { cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%234d6d93' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+    select option { background: var(--sur2); }
+    textarea {
+      font-family: "SF Mono","Cascadia Code","Fira Code",ui-monospace,monospace;
+      font-size: 11.5px; line-height: 1.55; resize: vertical; min-height: 160px;
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+    .drop-zone {
+      border: 1.5px dashed var(--bdr2); border-radius: 8px;
+      padding: 10px 12px; cursor: pointer;
+      display: flex; align-items: center; gap: 9px; transition: all .15s;
+    }
+    .drop-zone:hover { border-color: var(--accent); background: rgba(61,142,240,.05); }
+    .drop-zone input { display: none; }
+    .drop-icon { font-size: 18px; }
+    .drop-text { font-size: 12px; color: var(--muted); }
+    .drop-text strong { color: var(--a2); }
+    .model-rail {
+      display: flex; background: var(--sur2); border: 1px solid var(--bdr1);
+      border-radius: 8px; padding: 2px; gap: 2px;
+    }
+    .m-tab {
+      flex: 1; text-align: center; padding: 7px 4px; border-radius: 6px;
+      font-size: 11.5px; font-weight: 600; cursor: pointer; color: var(--muted);
+      border: none; background: transparent; transition: all .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .m-tab.on { background: linear-gradient(135deg,#6366f1,#818cf8); color: #fff; }
+    .hr { height: 1px; background: var(--bdr1); margin: 0 -.5rem; }
+    .gen-btn {
+      width: 100%; padding: 12px 16px; border: none; border-radius: 9px;
+      font-size: 14px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg,#6366f1,#818cf8); color: #fff;
+      box-shadow: 0 4px 14px rgba(99,102,241,.4);
+      transition: opacity .15s, transform .1s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .gen-btn:hover:not(:disabled) { opacity: .88; transform: translateY(-1px); }
+    .gen-btn:active:not(:disabled) { transform: translateY(0); opacity: .8; }
+    .gen-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .shortcut-hint { font-size: 10.5px; color: var(--muted); text-align: right; margin-top: 3px; }
+
+    /* ══ OUTPUT PANEL ═════════════════════════════════════════════════ */
+    .out-panel {
+      flex: 1; background: var(--bg);
+      display: flex; flex-direction: column;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+    }
+    .out-inner { padding: 1rem 1.25rem; display: flex; flex-direction: column; flex: 1; }
+    @media (min-width: 900px) {
+      .out-panel { overflow-y: auto; }
+      .out-inner { padding: 1.25rem 1.75rem; }
+    }
+
+    /* Toolbar */
+    .out-toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1rem; gap: .5rem; flex-wrap: wrap;
+    }
+    .out-left { display: flex; align-items: center; gap: 8px; }
+    .out-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--bdr2); transition: background .3s, box-shadow .3s;
+    }
+    .out-dot.ok  { background: #22c55e; box-shadow: 0 0 10px #22c55e66; }
+    .out-dot.err { background: #ef4444; box-shadow: 0 0 10px #ef444466; }
+    .out-dot.run { background: var(--accent); animation: pulse 1s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.25} }
+    .out-heading { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+    /* Action buttons — scrollable row on mobile */
+    .tb-actions {
+      display: flex; gap: 5px; overflow-x: auto;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none; flex-shrink: 0;
+    }
+    .tb-actions::-webkit-scrollbar { display: none; }
+    .tb-btn {
+      background: var(--sur2); border: 1px solid var(--bdr1); border-radius: 7px;
+      color: var(--muted); font-size: 11px; font-weight: 600;
+      padding: 6px 11px; cursor: pointer; white-space: nowrap;
+      transition: all .15s; display: flex; align-items: center; gap: 4px;
+      flex-shrink: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    }
+    .tb-btn:hover { background: var(--bdr1); color: var(--text); border-color: var(--accent); }
+    .tb-btn:active { opacity: .7; }
+    .tb-btn.on { border-color: var(--accent); color: var(--a2); background: rgba(61,142,240,.08); }
+
+    /* ══ EMPTY / ERROR ════════════════════════════════════════════════ */
+    .empty {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 1rem; color: var(--muted); padding: 2.5rem 1.5rem;
+      text-align: center; min-height: 200px;
+    }
+    .empty-glyph { font-size: 2.5rem; opacity: .18; }
+    .empty p { font-size: 13px; max-width: 320px; line-height: 1.7; }
+    .err-card {
+      background: rgba(127,29,29,.2); border: 1px solid rgba(239,68,68,.3);
+      border-radius: 10px; padding: .9rem 1.1rem;
+      color: #fca5a5; font-size: 12px; white-space: pre-wrap; animation: fadeUp .3s ease;
+    }
+
+    /* ══ PIPELINE LOADER ══════════════════════════════════════════════ */
+    .pipeline { display: flex; flex-direction: column; gap: .5rem; max-width: 420px; margin: 0 auto; padding: 1.5rem 0; }
+    .pipe-step {
+      display: flex; align-items: center; gap: 10px; padding: 10px 13px;
+      background: var(--sur1); border: 1px solid var(--bdr1);
+      border-radius: 10px; opacity: .35; transition: opacity .35s, border-color .35s;
+    }
+    .pipe-step.active { opacity: 1; border-color: var(--accent); }
+    .pipe-step.done   { opacity: .6; border-color: #22c55e44; }
+    .pipe-icon { width: 28px; height: 28px; border-radius: 7px; background: var(--sur3); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+    .pipe-step.active .pipe-icon { background: rgba(61,142,240,.18); }
+    .pipe-step.done   .pipe-icon { background: rgba(34,197,94,.15); }
+    .pipe-label { font-size: 12.5px; font-weight: 600; color: var(--text2); }
+    .pipe-step.active .pipe-label { color: var(--text); }
+    .pipe-step.done   .pipe-label { color: #4ade80; }
+    .pipe-sub { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+    .pipe-spin { width: 14px; height: 14px; border: 2px solid var(--bdr2); border-top-color: var(--accent); border-radius: 50%; margin-left: auto; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ══ VALIDATION BADGE & CHIPS ═════════════════════════════════════ */
+    .val-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      margin-bottom: .9rem;
+    }
+    .val-badge.pass    { background: rgba(34,197,94,.12);   color: #4ade80; border: 1px solid rgba(34,197,94,.25); }
+    .val-badge.warn    { background: rgba(245,158,11,.1);   color: #fbbf24; border: 1px solid rgba(245,158,11,.2); }
+    .val-badge.fail    { background: rgba(239,68,68,.12);   color: #f87171; border: 1px solid rgba(239,68,68,.25); }
+    .chip-row { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .8rem; }
+    .chip {
+      font-size: 10.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .chip.domain { background: rgba(99,102,241,.14); color: #a5b4fc; border-color: rgba(99,102,241,.3); }
+    .chip.reg    { background: rgba(6,182,212,.12);  color: #22d3ee; border-color: rgba(6,182,212,.25); }
+    .chip.low    { background: rgba(34,197,94,.12);  color: #4ade80; border-color: rgba(34,197,94,.25); }
+    .chip.medium { background: rgba(245,158,11,.12); color: #fbbf24; border-color: rgba(245,158,11,.25); }
+    .chip.high   { background: rgba(239,68,68,.12);  color: #f87171; border-color: rgba(239,68,68,.25); }
+    .chip.flag   { background: rgba(239,68,68,.1);   color: #fca5a5; border-color: rgba(239,68,68,.2); }
+
+    /* ══ MERMAID VIEW ═════════════════════════════════════════════════ */
+    .mermaid-wrap {
+      width: 100%; background: var(--sur1); border: 1px solid var(--bdr1);
+      border-radius: 12px; padding: 1.25rem; overflow-x: auto;
+      -webkit-overflow-scrolling: touch; animation: fadeUp .35s ease;
+    }
+    .mermaid-wrap svg { max-width: 100%; height: auto; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)} }
+
+    /* ══ ASCII RAW ════════════════════════════════════════════════════ */
+    .ascii-out {
+      width: 100%; background: #080e1a; border: 1px solid var(--bdr1);
+      border-radius: 10px; padding: 1rem 1.25rem;
+      font-family: "SF Mono","Cascadia Code","Fira Code",monospace;
+      font-size: 11.5px; white-space: pre; overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      color: #a3e635; line-height: 1.55; animation: fadeUp .3s ease;
+    }
+
+    /* ══ V1 VISUAL CARDS ══════════════════════════════════════════════ */
+    .flow-wrap { display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 500px; margin: 0 auto; animation: fadeUp .4s ease; }
+    .both-grid { display: grid; grid-template-columns: 1fr; gap: 1.5rem; width: 100%; animation: fadeUp .4s ease; }
+    @media (min-width: 700px) { .both-grid { grid-template-columns: 1fr 1fr; } }
+    .both-col  { display: flex; flex-direction: column; align-items: center; }
+    .flow-mode-label { font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 4px 14px; border-radius: 999px; margin-bottom: 1rem; }
+    .flow-mode-label.func { background: rgba(99,102,241,.18); color: var(--c1); border: 1px solid rgba(99,102,241,.3); }
+    .flow-mode-label.tech { background: rgba(6,182,212,.18);  color: var(--c3); border: 1px solid rgba(6,182,212,.3); }
+    .s-card { width: 100%; position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--bdr1); transition: transform .2s, box-shadow .2s; animation: fadeUp .35s ease both; }
+    .s-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(0,0,0,.45); }
+    .s-card-bar { height: 3px; width: 100%; }
+    .s-card-body { padding: .9rem 1rem; background: var(--sur1); }
+    .s-card-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
+    .s-num { width: 24px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 900; color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+    .s-title { font-size: 12.5px; font-weight: 800; color: #cfddf4; line-height: 1.35; padding-top: 3px; }
+    .s-bullets { list-style: none; margin-left: 32px; display: flex; flex-direction: column; gap: 4px; }
+    .s-bullets li { font-size: 11.5px; color: #7a9cc0; display: flex; align-items: flex-start; gap: 5px; line-height: 1.4; }
+    .s-bullets li::before { content: '›'; font-size: 14px; font-weight: 800; flex-shrink: 0; line-height: 1.25; }
+    .connector { display: flex; flex-direction: column; align-items: center; padding: 2px 0; }
+    .conn-line  { width: 2px; height: 20px; background: var(--bdr2); }
+    .conn-arrow { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--bdr2); }
+    .s-copy { position: absolute; top: 10px; right: 9px; background: var(--sur3); border: 1px solid var(--bdr2); border-radius: 5px; padding: 2px 9px; font-size: 9.5px; font-weight: 600; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .15s; }
+    .s-card:hover .s-copy { opacity: 1; }
+
+    /* ══ META STRIP ═══════════════════════════════════════════════════ */
+    .meta-strip { display: flex; gap: .4rem; flex-wrap: wrap; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--bdr1); animation: fadeUp .5s ease; }
+    .m-chip { background: var(--sur1); border: 1px solid var(--bdr1); border-radius: 8px; padding: 6px 12px; display: flex; flex-direction: column; min-width: 80px; }
+    .m-chip .ml { font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 1px; }
+    .m-chip .mv { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .m-chip .mv.ok   { color: #22c55e; }
+    .m-chip .mv.fail { color: #f87171; }
+    .m-chip .mv.sm   { font-size: 10px; }
+
+    /* ══ DISCLAIMER ═══════════════════════════════════════════════════ */
+    .disclaimer {
+      margin-top: .65rem; padding: .65rem .9rem;
+      background: rgba(245,158,11,.07); border: 1px solid rgba(245,158,11,.18);
+      border-radius: 8px; font-size: 11px; color: #92704a; line-height: 1.55;
+    }
+
+    /* ══ SCROLLBAR ════════════════════════════════════════════════════ */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--bdr2); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════════ -->
+<header>
+  <div class="h-logo">⬡</div>
+  <span class="h-title">SAS Flow Agent</span>
+  <span class="h-badge">v2</span>
+  <div class="h-sep"></div>
+  <div class="mode-toggle">
+    <button class="mode-btn"    id="modeV1" onclick="setAppMode('v1')">Classic</button>
+    <button class="mode-btn on" id="modeV2" onclick="setAppMode('v2')">⬡ Multi-Agent</button>
+  </div>
+  <div style="width:8px"></div>
+  <div class="h-dot"></div>
+  <span class="h-online">Online</span>
+</header>
+
+<!-- ══ VIEW TABS ════════════════════════════════════════════════════════════ -->
+<div class="view-tabs" id="viewTabs">
+  <button class="view-tab on" id="vt-business"   onclick="setView('business')">Business</button>
+  <button class="view-tab"    id="vt-functional" onclick="setView('functional')">Functional</button>
+  <button class="view-tab"    id="vt-technical"  onclick="setView('technical')">Technical</button>
+  <button class="view-tab"    id="vt-lineage"    onclick="setView('lineage')">Lineage</button>
+</div>
+
+<!-- ══ APP BODY ══════════════════════════════════════════════════════════════ -->
+<div class="app-body">
+
+  <!-- LEFT: INPUT -->
+  <div class="in-panel">
+    <!-- Mobile collapse toggle -->
+    <button class="in-toggle-btn" id="inToggle" onclick="toggleInput()">
+      <span>⚙ Configuration</span>
+      <span class="arrow">▼</span>
+    </button>
+
+    <div class="in-scroll" id="inScroll">
+      <div class="section-lbl">Job Details</div>
+
+      <div class="field">
+        <label class="lbl">Job Name</label>
+        <input type="text" id="jobName" value="CR_DAILY_METRICS" />
+      </div>
+
+      <!-- V1-only fields -->
+      <div id="v1Fields">
+        <div class="two-col">
+          <div class="field">
+            <label class="lbl">Source Type</label>
+            <select id="sourceType">
+              <option value="SAS_CODE" selected>SAS Code</option>
+              <option value="BRD">BRD</option>
+              <option value="DESCRIPTION">Description</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="lbl">Diagram Mode</label>
+            <select id="mode">
+              <option value="FUNCTIONAL" selected>Functional</option>
+              <option value="TECHNICAL">Technical</option>
+              <option value="BOTH">Both</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Source Content</label>
+        <label class="drop-zone" for="fileInput">
+          <span class="drop-icon">📄</span>
+          <span class="drop-text" id="dropText"><strong>Upload .sas file</strong> or paste below</span>
+          <input type="file" id="fileInput" accept=".sas,.txt" />
+        </label>
+        <textarea id="sourceContent" placeholder="Paste SAS code, BRD, or job description…"></textarea>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Domain Context <span style="opacity:.45;font-weight:400">(optional)</span></label>
+        <input type="text" id="domainContext" placeholder="e.g. Basel III credit risk" />
+      </div>
+
+      <div class="hr"></div>
+
+      <div id="v1ModelField" class="field">
+        <label class="lbl">Model</label>
+        <div class="model-rail">
+          <button class="m-tab on" id="tabDefault" onclick="setModel('default')">Default</button>
+          <button class="m-tab"    id="tabBulk"    onclick="setModel('bulk')">Bulk</button>
+          <button class="m-tab"    id="tabComplex" onclick="setModel('complex')">Complex</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">API Key</label>
+        <input type="password" id="apiKey" value="dev-key-1" autocomplete="off" />
+      </div>
+
+      <div>
+        <button class="gen-btn" id="genBtn" onclick="generate()">
+          <span id="genIcon">▶</span>
+          <span id="genText">Generate Diagram</span>
+        </button>
+        <div class="shortcut-hint">⌘ Enter to generate</div>
+      </div>
+    </div><!-- /in-scroll -->
+  </div><!-- /in-panel -->
+
+  <!-- RIGHT: OUTPUT -->
+  <div class="out-panel">
+    <div class="out-inner">
+      <div class="out-toolbar">
+        <div class="out-left">
+          <div class="out-dot" id="outDot"></div>
+          <span class="out-heading" id="outHeading">Flow Diagram</span>
+        </div>
+        <div class="tb-actions">
+          <!-- v1 buttons -->
+          <span id="v1Btns" style="display:contents">
+            <button class="tb-btn on" id="btnVisual"   onclick="setV1View('visual')">⬡ Visual</button>
+            <button class="tb-btn"    id="btnRaw"      onclick="setV1View('raw')">{ } Raw</button>
+            <button class="tb-btn"    id="btnCopy"     onclick="copyAll()">⧉ Copy</button>
+            <button class="tb-btn"    id="btnDownload" onclick="downloadTxt()">↓ .txt</button>
+            <button class="tb-btn"    onclick="downloadPDF()">↓ PDF</button>
+            <button class="tb-btn"    onclick="downloadDoc()">↓ .doc</button>
+          </span>
+          <!-- v2 buttons -->
+          <span id="v2Btns" style="display:none">
+            <button class="tb-btn" onclick="downloadMermaid()">↓ Mermaid</button>
+            <button class="tb-btn" onclick="downloadJSON()">↓ JSON</button>
+            <button class="tb-btn" onclick="downloadPDF()">↓ PDF</button>
+            <button class="tb-btn" onclick="downloadDoc()">↓ .doc</button>
+          </span>
+        </div>
+      </div>
+
+      <div id="outBody">
+        <div class="empty">
+          <div class="empty-glyph">⬡</div>
+          <p>Configure your SAS job on the left and tap <strong>Generate Diagram</strong>.</p>
+          <p style="font-size:12px;margin-top:.5rem;opacity:.7">Multi-Agent mode runs 8 specialist AI agents and returns 4 diagram views.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app-body -->
+
+<script>
+/* ═══════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════ */
+let appMode    = 'v2';
+let viewMode   = 'business';
+let v1View     = 'visual';
+let modelState = 'default';
+let lastV1Data = null;
+let lastV2Data = null;
+let inputOpen  = true;
+
+/* ═══════════════════════════════════════════════════
+   MOBILE INPUT COLLAPSE
+════════════════════════════════════════════════════ */
+function toggleInput() {
+  inputOpen = !inputOpen;
+  document.getElementById('inScroll').classList.toggle('collapsed', !inputOpen);
+  document.getElementById('inToggle').classList.toggle('collapsed', !inputOpen);
+}
+
+/* ═══════════════════════════════════════════════════
+   APP MODE
+════════════════════════════════════════════════════ */
+function setAppMode(m) {
+  appMode = m;
+  document.getElementById('modeV1').classList.toggle('on', m === 'v1');
+  document.getElementById('modeV2').classList.toggle('on', m === 'v2');
+  document.getElementById('viewTabs').classList.toggle('hidden', m === 'v1');
+  document.getElementById('v1Fields').style.display    = m === 'v1' ? '' : 'none';
+  document.getElementById('v1ModelField').style.display = m === 'v1' ? '' : 'none';
+  document.getElementById('v1Btns').style.display = m === 'v1' ? 'contents' : 'none';
+  document.getElementById('v2Btns').style.display = m === 'v2' ? 'contents' : 'none';
+  document.getElementById('outHeading').textContent = m === 'v2' ? 'Multi-Agent Pipeline' : 'Flow Diagram';
+  if (m === 'v2' && lastV2Data) renderV2(lastV2Data);
+  if (m === 'v1' && lastV1Data) renderV1(lastV1Data);
+}
+
+/* ═══════════════════════════════════════════════════
+   VIEW TABS
+════════════════════════════════════════════════════ */
+function setView(v) {
+  viewMode = v;
+  ['business','functional','technical','lineage'].forEach(id => {
+    document.getElementById('vt-' + id).classList.toggle('on', id === v);
+  });
+  if (lastV2Data) renderV2(lastV2Data);
+}
+
+/* ═══════════════════════════════════════════════════
+   SAMPLE CODE
+════════════════════════════════════════════════════ */
+document.getElementById('sourceContent').value = `/**********************************************************************
+* JOB: CR_DAILY_METRICS
+* SCHEDULE: Daily 02:00 (Control-M)
+* PURPOSE: Calculate daily credit risk metrics for Basel III reporting
+***********************************************************************/
+LIBNAME INLIB  '/sas/data/input';
+LIBNAME OUTLIB '/sas/data/output';
+LIBNAME REFLIB '/sas/data/reference';
+
+DATA work.active_portfolio;
+    SET INLIB.PORTFOLIO_MASTER;
+    WHERE STATUS = 'ACTIVE' AND EFF_DATE = TODAY()
+      AND PRODUCT_TYPE IN ('MORTGAGE', 'CORP_LOAN', 'REVOLVER');
+    RETAIN CUMULATIVE_EXPOSURE 0;
+    CUMULATIVE_EXPOSURE + OUTSTANDING_BALANCE;
+RUN;
+
+PROC SQL;
+    CREATE TABLE work.enriched AS
+    SELECT p.*, r.PD_VALUE, r.LGD_VALUE, r.EAD_CCF,
+           p.OUTSTANDING_BALANCE * r.EAD_CCF AS EAD,
+           p.OUTSTANDING_BALANCE * r.EAD_CCF * r.PD_VALUE * r.LGD_VALUE AS ECL
+    FROM work.active_portfolio p
+    LEFT JOIN REFLIB.RISK_PARAMS r
+        ON p.PRODUCT_TYPE = r.PRODUCT_TYPE AND p.CREDIT_GRADE = r.CREDIT_GRADE;
+QUIT;
+
+%INCLUDE '/sas/macros/calc_pd.sas';
+%CALC_PD(INDS=work.enriched, OUTDS=work.pd_adjusted, HORIZON=12);
+
+PROC MEANS DATA=work.pd_adjusted NOPRINT;
+    CLASS PRODUCT_TYPE CREDIT_GRADE;
+    VAR EAD ECL PD_VALUE;
+    OUTPUT OUT=work.segment_summary
+           SUM(EAD)=TOTAL_EAD MEAN(PD_VALUE)=AVG_PD SUM(ECL)=TOTAL_ECL;
+RUN;
+
+PROC SQL NOPRINT;
+    SELECT COUNT(*) INTO :input_cnt  FROM work.enriched;
+    SELECT COUNT(*) INTO :output_cnt FROM work.segment_summary;
+QUIT;
+%IF &input_cnt = 0 %THEN %DO;
+    %PUT ERROR: No records in enriched dataset.;
+    %ABORT CANCEL;
+%END;
+
+DATA OUTLIB.RISK_METRICS_OUT;
+    SET work.segment_summary;
+    REPORT_DATE = TODAY();
+    JOB_RUN_ID  = "&SYSDATE9._CR_DAILY";
+RUN;
+
+PROC EXPORT DATA=work.segment_summary
+    OUTFILE='/sas/reports/daily_risk_summary.csv'
+    DBMS=CSV REPLACE;
+RUN;`;
+
+/* ═══════════════════════════════════════════════════
+   FILE UPLOAD
+════════════════════════════════════════════════════ */
+document.getElementById('fileInput').addEventListener('change', function () {
+  const f = this.files[0]; if (!f) return;
+  document.getElementById('dropText').innerHTML = `<strong>${h(f.name)}</strong> loaded`;
+  document.getElementById('jobName').value = f.name.replace(/\.[^.]+$/,'').toUpperCase().replace(/[^A-Z0-9]/g,'_');
+  const r = new FileReader();
+  r.onload = e => { document.getElementById('sourceContent').value = e.target.result; };
+  r.readAsText(f);
+});
+
+/* ═══════════════════════════════════════════════════
+   GENERATE
+════════════════════════════════════════════════════ */
+async function generate() {
+  const btn = document.getElementById('genBtn');
+  document.getElementById('genIcon').textContent = '';
+  document.getElementById('genText').textContent = 'Generating…';
+  btn.disabled = true;
+  setStatus('run');
+
+  // On mobile, collapse input and scroll to output
+  if (window.innerWidth < 900) {
+    if (inputOpen) toggleInput();
+    document.querySelector('.out-panel')?.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  showPipeline();
+
+  const jobName    = document.getElementById('jobName').value.trim() || 'UNNAMED_JOB';
+  const content    = document.getElementById('sourceContent').value;
+  const domain     = document.getElementById('domainContext').value.trim() || null;
+  const apiKey     = document.getElementById('apiKey').value.trim();
+
+  try {
+    if (appMode === 'v2') {
+      const res = await fetch('/diagram/v2', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+        body: JSON.stringify({ job_name: jobName, source_content: content, domain_context: domain }),
+      });
+      clearPipeline();
+      if (!res.ok) { const e = await res.json().catch(()=>({detail:res.statusText})); throw new Error(JSON.stringify(e,null,2)); }
+      lastV2Data = await res.json();
+      setStatus('ok');
+      renderV2(lastV2Data);
+    } else {
+      const res = await fetch('/diagram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+        body: JSON.stringify({
+          job_name: jobName,
+          mode: document.getElementById('mode').value,
+          source_type: document.getElementById('sourceType').value,
+          source_content: content, domain_context: domain,
+          use_bulk_model: modelState === 'bulk',
+          use_complex_model: modelState === 'complex',
+          output_format: 'json',
+        }),
+      });
+      clearPipeline();
+      if (!res.ok) { const e = await res.json().catch(()=>({detail:res.statusText})); throw new Error(JSON.stringify(e,null,2)); }
+      lastV1Data = await res.json();
+      setStatus('ok');
+      renderV1(lastV1Data);
+    }
+  } catch (err) {
+    clearPipeline();
+    setStatus('err');
+    document.getElementById('outBody').innerHTML = `<div class="err-card"><strong>Error</strong>\n\n${h(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    document.getElementById('genIcon').textContent = '▶';
+    document.getElementById('genText').textContent = 'Generate Diagram';
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   V2 RENDER — 4 MERMAID VIEWS
+════════════════════════════════════════════════════ */
+function renderV2(data) {
+  const rendered = data.rendered || {};
+  const domain   = data.domain   || {};
+  const val      = data.validation || {};
+
+  // Domain + complexity chips
+  const cpxLvl = (domain.complexity?.level || 'low').toLowerCase();
+  const chips = [
+    domain.primary_domain ? `<span class="chip domain">${h(domain.primary_domain)}</span>` : '',
+    domain.sub_domain     ? `<span class="chip domain">${h(domain.sub_domain)}</span>`     : '',
+    `<span class="chip ${cpxLvl}">${h(domain.complexity?.level||'Low')} complexity</span>`,
+    ...(domain.regulatory_tags||[]).slice(0,3).map(t=>`<span class="chip reg">${h(t)}</span>`),
+    ...(domain.risk_flags||[]).slice(0,2).map(f=>`<span class="chip flag">⚠ ${h(f.flag)}</span>`),
+  ].filter(Boolean).join('');
+
+  // Validation badge
+  const vs = val.status || 'unknown';
+  const [vc, vt] = vs === 'pass'
+    ? ['pass',  `✓ ${val.passed_checks} nodes verified`]
+    : vs === 'pass_with_warnings'
+    ? ['warn',  `⚠ ${val.passed_checks} verified · ${val.failed_checks} note${val.failed_checks===1?'':'s'}`]
+    : vs === 'fail'
+    ? ['fail',  `✗ ${val.failed_checks} error${val.failed_checks===1?'':'s'} · ${val.passed_checks} passed`]
+    : ['warn',  '? Status unknown'];
+
+  const header = `
+    ${chips ? `<div class="chip-row">${chips}</div>` : ''}
+    <div class="val-badge ${vc}">${vt}</div>`;
+
+  // Pick Mermaid code for current view
+  const codeMap = {
+    business:   rendered.mermaid_business   || '',
+    functional: rendered.mermaid_functional || '',
+    technical:  rendered.mermaid_technical  || '',
+    lineage:    rendered.mermaid_lineage    || '',
+  };
+  const mermaidCode = codeMap[viewMode] || '';
+
+  if (!mermaidCode) {
+    document.getElementById('outBody').innerHTML = header +
+      `<div class="empty"><div class="empty-glyph">⬡</div><p>No diagram data for this view yet.</p></div>`;
+    return;
+  }
+
+  const uid = 'md' + Date.now();
+  document.getElementById('outBody').innerHTML = header +
+    `<div class="mermaid-wrap"><div id="${uid}">${h(mermaidCode)}</div></div>`;
+
+  mermaid.initialize({ startOnLoad: false, theme: 'dark', securityLevel: 'loose' });
+  try {
+    mermaid.run({ nodes: [document.getElementById(uid)] });
+  } catch (e) {
+    const el = document.getElementById(uid);
+    el.textContent = mermaidCode;
+    el.style.cssText = 'color:#a3e635;font-family:monospace;font-size:11px;white-space:pre';
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   PIPELINE ANIMATION
+════════════════════════════════════════════════════ */
+const STEPS_V1 = [
+  { icon:'🔍', label:'Parsing SAS Metadata',   sub:'Extracting LIBNAMEs, PROCs, macros…' },
+  { icon:'📚', label:'Building RAG Context',    sub:'Matching glossary & templates…' },
+  { icon:'🤖', label:'Calling Language Model',  sub:'Generating structured flow diagram…' },
+  { icon:'✅', label:'Validating Output',        sub:'Checking structure & arrows…' },
+];
+const STEPS_V2 = [
+  { icon:'🔍', label:'Parser Agent',            sub:'Tokenising SAS into blocks…' },
+  { icon:'🔀', label:'Lineage + Domain + Macro', sub:'3 agents running in parallel…' },
+  { icon:'🏗',  label:'Diagram Builder Agent',   sub:'Composing 4 diagram views…' },
+  { icon:'✅', label:'Validator Agent',           sub:'Cross-checking every node…' },
+  { icon:'🎨', label:'Renderer Agent',           sub:'Generating Mermaid diagrams…' },
+];
+let pipeTimer = null;
+
+function showPipeline() {
+  const steps = appMode === 'v2' ? STEPS_V2 : STEPS_V1;
+  const rows  = steps.map((s,i) =>
+    `<div class="pipe-step" id="ps${i}">
+       <div class="pipe-icon">${s.icon}</div>
+       <div><div class="pipe-label">${h(s.label)}</div><div class="pipe-sub">${h(s.sub)}</div></div>
+       <div class="pipe-spin" id="pspin${i}" style="display:none"></div>
+     </div>`).join('');
+  document.getElementById('outBody').innerHTML = `<div class="pipeline">${rows}</div>`;
+  animatePipeline(steps.length);
+}
+function animatePipeline(total) {
+  let idx = 0;
+  const dur = [800,1200,2000,700,600];
+  function activate(i) { const el=document.getElementById('ps'+i); if(!el)return; el.classList.add('active'); document.getElementById('pspin'+i).style.display='block'; }
+  function done(i)     { const el=document.getElementById('ps'+i); if(!el)return; el.classList.remove('active'); el.classList.add('done'); const sp=document.getElementById('pspin'+i); sp.style.display='none'; sp.outerHTML='<span style="margin-left:auto;color:#4ade80;font-size:13px;font-weight:700">✓</span>'; }
+  activate(0);
+  pipeTimer = setTimeout(function tick() {
+    done(idx); idx++;
+    if (idx < total) { activate(idx); pipeTimer = setTimeout(tick, dur[idx]||800); }
+  }, dur[0]);
+}
+function clearPipeline() { if (pipeTimer) { clearTimeout(pipeTimer); pipeTimer = null; } }
+
+/* ═══════════════════════════════════════════════════
+   V1 RENDER (Classic)
+════════════════════════════════════════════════════ */
+const GRADS  = ['linear-gradient(135deg,#6366f1,#818cf8)','linear-gradient(135deg,#2563eb,#60a5fa)','linear-gradient(135deg,#0891b2,#22d3ee)','linear-gradient(135deg,#7c3aed,#a78bfa)','linear-gradient(135deg,#059669,#34d399)','linear-gradient(135deg,#d97706,#fbbf24)'];
+const SOLIDS = ['#6366f1','#3b82f6','#06b6d4','#8b5cf6','#10b981','#f59e0b'];
+
+function setV1View(v) {
+  v1View = v;
+  document.getElementById('btnVisual').classList.toggle('on', v==='visual');
+  document.getElementById('btnRaw').classList.toggle('on', v==='raw');
+  if (lastV1Data) renderV1(lastV1Data);
+}
+function renderV1(data) {
+  const raw = (data.diagram||'').trim();
+  const mv  = (data.mode||'').toUpperCase();
+  if (v1View === 'raw') {
+    document.getElementById('outBody').innerHTML = infoBar(data)+`<div class="ascii-out">${h(raw)}</div>`+metaStrip(data);
+    return;
+  }
+  let flowHtml = '';
+  if (mv === 'BOTH') {
+    const p = splitBoth(raw);
+    flowHtml = `<div class="both-grid">
+      <div class="both-col"><div class="flow-mode-label func">Functional</div>${buildFlow(p.func,'f')}</div>
+      <div class="both-col"><div class="flow-mode-label tech">Technical</div>${buildFlow(p.tech,'t')}</div>
+    </div>`;
+  } else {
+    flowHtml = `<div class="flow-wrap">${buildFlow(stripMd(raw))}</div>`;
+  }
+  document.getElementById('outBody').innerHTML = infoBar(data)+flowHtml+metaStrip(data);
+}
+function infoBar(data) {
+  const m=data.metadata||{};
+  const dom=m.detected_domain||'';const cpx=(m.estimated_complexity||'low').toLowerCase();
+  let c='';
+  if(dom) c+=`<span class="chip domain">${h(dom)}</span>`;
+  if(cpx) c+=`<span class="chip ${cpx}">${cpx[0].toUpperCase()+cpx.slice(1)} complexity</span>`;
+  return c?`<div class="chip-row" style="margin-bottom:.9rem">${c}</div>`:'';
+}
+function stripMd(t){return t.replace(/^```[\w]*\n?/gm,'').replace(/^```$/gm,'').replace(/^#{1,3}\s.*/gm,'').trim();}
+function splitBoth(text){
+  const l=text.split('\n');const h2=l.reduce((a,ln,i)=>ln.match(/^#{1,3}\s/i)?[...a,i]:a,[]);
+  if(h2.length>=2)return{func:stripMd(l.slice(h2[0]+1,h2[1]).join('\n')),tech:stripMd(l.slice(h2[1]+1).join('\n'))};
+  const m=Math.floor(l.length/2);return{func:stripMd(l.slice(0,m).join('\n')),tech:stripMd(l.slice(m).join('\n'))};
+}
+function parseBoxes(text){
+  const boxes=[];const lines=text.split('\n');let inBox=false,first=true,cur=null;
+  for(const raw of lines){const line=raw.trim();
+    if(line.startsWith('+')&&line.endsWith('+')&&line.includes('-')){
+      if(!inBox){inBox=true;first=true;cur={title:'',bullets:[]};}
+      else{if(cur&&(cur.title||cur.bullets.length))boxes.push(cur);inBox=false;cur=null;}continue;}
+    if(inBox&&cur){const c=line.replace(/^\|/,'').replace(/\|$/,'').trim();if(!c)continue;
+      if(first){cur.title=c;first=false;}
+      else if(c.match(/^[–\-]\s+/))cur.bullets.push(c.replace(/^[–\-]\s+/,'').trim());
+      else if(!cur.bullets.length)cur.title+=' '+c;
+      else cur.bullets[cur.bullets.length-1]+=' '+c;}}
+  return boxes;
+}
+function buildFlow(text,side=''){
+  const boxes=parseBoxes(text);
+  if(!boxes.length)return`<div class="ascii-out">${h(text)}</div>`;
+  let out='';
+  boxes.forEach((box,i)=>{
+    const g=GRADS[i%6];const s=SOLIDS[i%6];const id=(side)+i;
+    const bl=box.bullets.map(b=>`<li>${h(b)}</li>`).join('');
+    out+=`<div class="s-card" style="animation-delay:${i*.07}s">
+      <div class="s-card-bar" style="background:${g}"></div>
+      <div class="s-card-body">
+        <div class="s-card-head">
+          <div class="s-num" style="background:${g}">${i+1}</div>
+          <div class="s-title">${h(box.title)}</div>
+        </div>
+        ${bl?`<ul class="s-bullets">${bl}</ul>`:''}
+        <button class="s-copy" onclick="copyCard(this,'${id}')">Copy</button>
+      </div></div>`;
+    if(i<boxes.length-1)out+=`<div class="connector"><div class="conn-line"></div><div class="conn-arrow"></div></div>`;
+    window._bd=window._bd||{};window._bd[id]=`${box.title}\n${box.bullets.map(x=>'- '+x).join('\n')}`;
+  });
+  return out;
+}
+function metaStrip(d){
+  const m=d.metadata||{};const vc=d.validation_passed?'ok':'fail';const vt=d.validation_passed?'✓ Passed':'✗ Failed';
+  const hash=(d.input_hash||'—').slice(0,12)+(d.input_hash?'…':'');
+  const ts=new Date().toISOString().replace('T',' ').slice(0,19)+' UTC';
+  return `<div class="meta-strip">
+    <div class="m-chip"><span class="ml">Model</span><span class="mv sm">${h(d.model_used||'—')}</span></div>
+    <div class="m-chip"><span class="ml">Input Tokens</span><span class="mv">${(d.input_tokens||0).toLocaleString()}</span></div>
+    <div class="m-chip"><span class="ml">Cache Hit</span><span class="mv">${(d.cache_read_tokens||0).toLocaleString()}</span></div>
+    <div class="m-chip"><span class="ml">Validation</span><span class="mv ${vc}">${vt}</span></div>
+    <div class="m-chip"><span class="ml">Hash</span><span class="mv sm">${h(hash)}</span></div>
+  </div>
+  <div class="disclaimer">⚠ <strong style="color:#d4975a">AI-generated — requires human review.</strong> Generated ${h(ts)}.</div>`;
+}
+
+/* ═══════════════════════════════════════════════════
+   EXPORTS
+════════════════════════════════════════════════════ */
+function downloadTxt(){
+  if(!lastV1Data)return;
+  const jn=(lastV1Data.job_name||'diagram').replace(/[^a-z0-9_-]/gi,'_');
+  const ts=new Date().toISOString().slice(0,10);
+  const hdr=[`SAS Flow Diagram Agent — v2.1`,`Job: ${lastV1Data.job_name||'—'}`,`Mode: ${lastV1Data.mode||'—'}`,`Date: ${ts}`,`Hash: ${lastV1Data.input_hash||'—'}`,`Model: ${lastV1Data.model_used||'—'}`,'','DISCLAIMER: AI-generated. Requires human review.','','='.repeat(60),''].join('\n');
+  _dl(hdr+(lastV1Data.diagram||''),'text/plain',`${jn}_${ts}.txt`);
+}
+function downloadMermaid(){
+  if(!lastV2Data)return;
+  const r=lastV2Data.rendered||{};
+  const code=r['mermaid_'+viewMode]||r.mermaid_functional||'';if(!code)return;
+  const jn=(lastV2Data.job_name||'diagram').replace(/[^a-z0-9_-]/gi,'_');
+  _dl(code,'text/plain',`${jn}_${viewMode}_${new Date().toISOString().slice(0,10)}.mmd`);
+}
+function downloadJSON(){
+  if(!lastV2Data)return;
+  const jn=(lastV2Data.job_name||'diagram').replace(/[^a-z0-9_-]/gi,'_');
+  _dl(JSON.stringify(lastV2Data,null,2),'application/json',`${jn}_pipeline_${new Date().toISOString().slice(0,10)}.json`);
+}
+function downloadPDF(){
+  const data=appMode==='v2'?lastV2Data:lastV1Data; if(!data)return;
+  const jn=data.job_name||'—';
+  const ts=new Date().toISOString().slice(0,10);
+  let diagramHtml='';
+  if(appMode==='v2'){
+    const svgEl=document.querySelector('.mermaid-wrap svg');
+    if(svgEl){ diagramHtml=svgEl.outerHTML; }
+    else{
+      const r=data.rendered||{};
+      const code=r['mermaid_'+viewMode]||r.mermaid_functional||'(no diagram)';
+      diagramHtml=`<pre style="font-size:9pt;white-space:pre-wrap;border:1px solid #ccc;padding:12px">${code.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>`;
+    }
+  } else {
+    diagramHtml=`<pre style="font-size:9pt;font-family:'Courier New',monospace;white-space:pre;border:1px solid #ccc;padding:12px">${(data.diagram||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>`;
+  }
+  const modeLine=appMode==='v2'?`View: ${viewMode.charAt(0).toUpperCase()+viewMode.slice(1)}`:`Mode: ${data.mode||'—'}`;
+  const pw=window.open('','_blank');
+  pw.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${h(jn)}</title>
+    <style>body{font-family:Calibri,Arial,sans-serif;padding:28px 36px;color:#000;font-size:11pt}h2{font-size:15pt;margin-bottom:6px}.meta{font-size:9.5pt;color:#444;margin-bottom:14px}svg{max-width:100%;height:auto}.disc{font-size:8pt;color:#777;border-top:1px solid #ccc;margin-top:20px;padding-top:10px}@media print{body{padding:0}}</style>
+  </head><body>
+    <h2>SAS Flow Diagram — ${h(jn)}</h2>
+    <div class="meta">Date: ${ts} &nbsp;|&nbsp; ${h(modeLine)} &nbsp;|&nbsp; Hash: ${h((data.input_hash||'').slice(0,14))}…</div>
+    ${diagramHtml}
+    <div class="disc">⚠ AI-generated — requires human review before use in regulatory submissions or audit packs.</div>
+  </body></html>`);
+  pw.document.close();pw.focus();setTimeout(()=>{pw.print();pw.close();},500);
+}
+function downloadDoc(){
+  const data=appMode==='v2'?lastV2Data:lastV1Data; if(!data)return;
+  const jn=(data.job_name||'diagram').replace(/[^a-z0-9_-]/gi,'_');
+  const ts=new Date().toISOString().slice(0,10);
+  let body='';
+  if(appMode==='v2'){const r=data.rendered||{};body=`<pre>${(r['mermaid_'+viewMode]||r.mermaid_functional||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>`;}
+  else{body=`<pre>${(data.diagram||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</pre>`;}
+  _dl('﻿'+'<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="UTF-8"><title>'+jn+'</title><style>body{font-family:"Courier New",monospace;font-size:10pt;margin:2cm}h2{font-family:Calibri,sans-serif}pre{font-family:"Courier New",monospace;font-size:9pt;white-space:pre-wrap}</style></head><body><h2>SAS Flow Diagram — '+jn+'</h2><p>Date: '+ts+' | Mode: '+viewMode+'</p><hr>'+body+'<p style="font-size:8pt;color:#777">⚠ AI-generated. Requires human review.</p></body></html>','application/msword',`${jn}_${viewMode}_${ts}.doc`);
+}
+function _dl(c,t,n){const b=new Blob([c],{type:t});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=n;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(u);}
+
+/* ═══════════════════════════════════════════════════
+   COPY
+════════════════════════════════════════════════════ */
+function copyCard(btn,id){const t=(window._bd||{})[id]||'';doClip(t);const o=btn.textContent;btn.textContent='✓';setTimeout(()=>{btn.textContent=o;},1600);}
+function copyAll(){if(!lastV1Data)return;doClip(lastV1Data.diagram||'');const b=document.getElementById('btnCopy');b.textContent='✓ Copied';setTimeout(()=>{b.textContent='⧉ Copy';},1800);}
+function doClip(t){navigator.clipboard.writeText(t).catch(()=>{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);});}
+
+/* ═══════════════════════════════════════════════════
+   MISC
+════════════════════════════════════════════════════ */
+function setStatus(s){document.getElementById('outDot').className='out-dot'+(s?' '+s:'');}
+function setModel(m){modelState=m;['default','bulk','complex'].forEach(id=>{document.getElementById('tab'+id[0].toUpperCase()+id.slice(1)).classList.toggle('on',id===m);});}
+function h(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+document.addEventListener('keydown',(e)=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();if(!document.getElementById('genBtn').disabled)generate();}});
+
+// Init
+setAppMode('v2');
+</script>
+</body>
+</html>

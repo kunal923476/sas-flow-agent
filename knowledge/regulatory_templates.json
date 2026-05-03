@@ -1,0 +1,39 @@
+{
+  "templates": {
+    "Basel_RWA_Report": {
+      "description": "Monthly Basel III Risk-Weighted Assets regulatory submission",
+      "typical_inputs": ["Exposure data", "PD/LGD/EAD parameters", "Collateral data", "Rating migration matrix"],
+      "typical_outputs": ["RWA summary by portfolio", "Capital adequacy ratio", "Pillar 3 disclosure tables"],
+      "key_rules": ["CCF application for off-balance sheet", "Maturity adjustment for IRB", "Credit risk mitigation eligibility"],
+      "submission_frequency": "Monthly / Quarterly"
+    },
+    "IFRS9_ECL_Staging": {
+      "description": "IFRS 9 Expected Credit Loss staging and impairment calculation",
+      "typical_inputs": ["Current account balances", "12-month PD", "Lifetime PD curves", "LGD and EAD models"],
+      "typical_outputs": ["Stage 1/2/3 classification", "12-month ECL", "Lifetime ECL", "Impairment provision"],
+      "key_rules": ["Significant Increase in Credit Risk trigger", "SICR thresholds", "Cure criteria", "Backstop 90 DPD"],
+      "submission_frequency": "Quarterly (disclosure) / Monthly (internal)"
+    },
+    "AML_SAR_Screening": {
+      "description": "AML transaction monitoring and Suspicious Activity Report generation",
+      "typical_inputs": ["Transaction data", "Customer profile", "Sanctions lists", "Historical SAR flags"],
+      "typical_outputs": ["Alert list", "SAR filing", "Case management feed", "Regulatory return"],
+      "key_rules": ["Threshold-based transaction alerts", "Structuring detection", "Sanctions screening", "PEP identification"],
+      "submission_frequency": "Daily / Event-driven"
+    },
+    "Credit_Risk_Dashboard": {
+      "description": "Daily credit risk management information system (MIS) report",
+      "typical_inputs": ["Portfolio data", "Limit utilisation", "Collateral values", "Credit grades"],
+      "typical_outputs": ["Concentration heat map", "Limit breach report", "Portfolio migration report", "Executive summary"],
+      "key_rules": ["Single-name concentration limits", "Sector exposure caps", "Watch-list criteria"],
+      "submission_frequency": "Daily"
+    },
+    "Liquidity_LCR": {
+      "description": "Basel III Liquidity Coverage Ratio calculation",
+      "typical_inputs": ["HQLA inventory", "Cash inflows (contractual)", "Cash outflows (stressed)"],
+      "typical_outputs": ["LCR ratio", "HQLA buffer adequacy", "Regulatory submission"],
+      "key_rules": ["30-day stress scenario", "Haircut rates per asset class", "Run-off rates for liabilities"],
+      "submission_frequency": "Daily (internal) / Monthly (regulatory)"
+    }
+  }
+}

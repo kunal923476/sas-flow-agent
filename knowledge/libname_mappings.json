@@ -1,0 +1,21 @@
+{
+  "standard_aliases": {
+    "INLIB":   "Source input data layer — raw feeds ingested from upstream systems",
+    "OUTLIB":  "Output / target data layer — processed datasets written for downstream consumption",
+    "REFLIB":  "Reference / lookup data layer — static parameter tables, code mappings, calendar feeds",
+    "WORK":    "Temporary SAS work library — session-scoped, not persisted after job completion",
+    "SASHELP": "SAS system help / sample library — read-only reference data shipped with SAS",
+    "SASUSER": "User-specific persistent library — profile settings and user-saved objects",
+    "STAGING": "Staging area for intermediate outputs pending validation before promotion",
+    "ARCHLIB": "Archive library — historical snapshots retained for audit and replay",
+    "RPTLIB":  "Reporting library — finalised outputs consumed by BI tools and report distributions",
+    "EXTLIB":  "External data library — data sourced from third-party or cross-system feeds"
+  },
+  "path_patterns": {
+    "/sas/data/input":      "Primary input data store on the SAS platform",
+    "/sas/data/output":     "Primary output data store on the SAS platform",
+    "/sas/data/reference":  "Reference data store (calendars, parameter tables, code lists)",
+    "/sas/reports":         "Report output directory consumed by BI and distribution pipelines",
+    "/sas/archive":         "Archive data store for historical copies"
+  }
+}

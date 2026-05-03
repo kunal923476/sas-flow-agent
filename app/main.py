@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = get_settings()
-    logger.info("Starting SAS Diagram Agent — model: %s", settings.anthropic_model)
+    logger.info("Starting SAS Diagram Agent — model: %s", settings.openai_model)
 
     app.state.orchestrator = AgentOrchestrator()
 
@@ -118,7 +118,7 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["ops"])
     async def health():
-        return {"status": "ok", "model": settings.anthropic_model}
+        return {"status": "ok", "model": settings.openai_model}
 
     return app
 

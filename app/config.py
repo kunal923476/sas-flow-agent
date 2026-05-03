@@ -11,29 +11,28 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        extra="ignore",
     )
 
-    # ── OpenAI ────────────────────────────────────────────────────────────
-    openai_api_key: str = Field(..., description="OpenAI API key")
+    # ── Anthropic ─────────────────────────────────────────────────────────
+    anthropic_api_key: str = Field(..., description="Anthropic API key")
 
-    # gpt-4o: supports temperature=0 → deterministic/audit-safe
-    openai_model: str = "gpt-4o"
-    # gpt-4o-mini: throughput model for bulk SAS migrations
-    openai_model_bulk: str = "gpt-4o-mini"
-    # o4-mini: reasoning model for complex/ambiguous jobs (no temperature param)
-    openai_model_complex: str = "o4-mini"
+    # claude-opus-4-6: supports temperature=0 → deterministic/audit-safe
+    anthropic_model: str = "claude-opus-4-6"
+    # claude-sonnet-4-6: throughput model for bulk SAS migrations
+    anthropic_model_bulk: str = "claude-sonnet-4-6"
+    # claude-opus-4-7: extended thinking model for complex/ambiguous jobs
+    # NOTE: does NOT accept temperature — uses thinking={type:adaptive} instead
+    anthropic_model_complex: str = "claude-opus-4-7"
 
     max_tokens: int = 4096
-    # Reasoning models (o4-mini, o3) share max_completion_tokens across internal
-    # thinking AND the final reply.  4096 is exhausted by reasoning alone, leaving
-    # no budget for output.  16000 is the safe minimum for structured diagram tasks.
-    max_reasoning_tokens: int = 16000
+    # claude-opus-4-7 shares its token budget between thinking and output.
+    # 16 000 is the safe minimum to leave enough room for the diagram text.
+    max_thinking_tokens: int = 16000
     temperature: float = 0.0          # deterministic — required for audit reproducibility
     max_retries: int = 2
 
     # ── Security ──────────────────────────────────────────────────────────
-    # Stored as a plain comma-separated string to avoid pydantic-settings
-    # attempting JSON-decode of a list field from the .env file.
     api_keys: str = Field(default="", description="Comma-separated API keys")
 
     # ── App ───────────────────────────────────────────────────────────────

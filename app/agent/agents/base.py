@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import logging
 
-from openai import AsyncOpenAI
+from anthropic import AsyncAnthropic
 
 from app.config import get_settings
 
@@ -12,22 +12,20 @@ logger = logging.getLogger(__name__)
 
 
 async def call_agent(system_prompt: str, user_payload: dict, model: str | None = None) -> dict:
-    """Call OpenAI with a strict JSON-output system prompt and return parsed dict."""
+    """Call Anthropic with a strict JSON-output system prompt and return parsed dict."""
     settings = get_settings()
-    client = AsyncOpenAI(api_key=settings.openai_api_key, max_retries=1)
-    model = model or settings.openai_model
+    client = AsyncAnthropic(api_key=settings.anthropic_api_key, max_retries=1)
+    model = model or settings.anthropic_model
 
-    response = await client.chat.completions.create(
+    response = await client.messages.create(
         model=model,
-        temperature=0,
         max_tokens=6000,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": json.dumps(user_payload)},
-        ],
+        temperature=0,
+        system=system_prompt,
+        messages=[{"role": "user", "content": json.dumps(user_payload)}],
     )
 
-    text = (response.choices[0].message.content or "").strip()
+    text = (response.content[0].text if response.content else "").strip()
 
     # Strip markdown code fences if the model wrapped the JSON
     if text.startswith("```"):

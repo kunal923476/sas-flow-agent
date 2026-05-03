@@ -86,8 +86,8 @@ async def run_multi_agent_pipeline(
     domain_context: str | None = None,
 ) -> dict:
     settings = get_settings()
-    fast = settings.openai_model_bulk   # gpt-4o-mini — cheap, deterministic steps
-    main = settings.openai_model        # gpt-4o     — semantic reasoning steps
+    fast = settings.anthropic_model_bulk   # claude-sonnet-4-6 — cheap, deterministic steps
+    main = settings.anthropic_model        # claude-opus-4-6   — semantic reasoning steps
 
     input_hash = _sha256(sas_code)
     logger.info("[pipeline:%s] start | hash=%s", job_name, input_hash[:12])

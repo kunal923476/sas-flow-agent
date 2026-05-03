@@ -1,16 +1,15 @@
 """
-OpenAI API Orchestrator — the core agent brain.
+Anthropic Claude Orchestrator — the core agent brain.
 
 Design choices:
-  • temperature=0 on gpt-4o / gpt-4o-mini for deterministic,
+  • temperature=0 on claude-opus-4-6 / claude-sonnet-4-6 for deterministic,
     audit-reproducible output.
-  • o4-mini / o3 / o1 (reasoning models) omit temperature — they use
-    OpenAI's built-in chain-of-thought; max_completion_tokens is used
-    instead of max_tokens.
+  • claude-opus-4-7 (extended thinking) omits temperature — uses
+    thinking={"type": "adaptive"} instead; max_tokens covers thinking + output.
+  • System prompt wrapped with cache_control=ephemeral for ~90% token cost
+    saving after the first call in each 5-minute window.
   • Validation retry loop: reject and re-prompt if the output fails
     structural checks.
-  • OpenAI automatic prompt caching applies when the same prefix is
-    reused within a context window (transparent, no explicit headers).
 """
 
 from __future__ import annotations
@@ -24,8 +23,8 @@ _PROVENANCE_RE = re.compile(
     r"<!--\s*prompt:(v[\d.]+)\s*\|\s*mode:(\w+)\s*\|\s*job:([^->\s][^->]*?)\s*-->"
 )
 
-import openai
-from openai import AsyncOpenAI
+import anthropic
+from anthropic import AsyncAnthropic
 from tenacity import (
     AsyncRetrying,
     retry_if_exception_type,
@@ -48,12 +47,11 @@ from app.validation.diagram_validator import DiagramValidationError, validate_di
 
 logger = logging.getLogger(__name__)
 
-# Models that use reasoning (chain-of-thought) — no temperature, max_completion_tokens
-_REASONING_PREFIXES = ("o1", "o3", "o4")
+_THINKING_MODEL = "claude-opus-4-7"
 
 
-def _is_reasoning_model(model: str) -> bool:
-    return model.startswith(_REASONING_PREFIXES)
+def _is_thinking_model(model: str) -> bool:
+    return model == _THINKING_MODEL
 
 
 class AgentOrchestrator:
@@ -61,8 +59,8 @@ class AgentOrchestrator:
 
     def __init__(self) -> None:
         self._settings = get_settings()
-        self._client = AsyncOpenAI(
-            api_key=self._settings.openai_api_key,
+        self._client = AsyncAnthropic(
+            api_key=self._settings.anthropic_api_key,
             max_retries=0,  # tenacity handles retries
         )
 
@@ -72,7 +70,6 @@ class AgentOrchestrator:
         """Full pipeline: pre-process → RAG → LLM (with retry) → validate."""
         input_hash = _hash_input(request)
 
-        # Pre-processing — must run before model selection so complexity informs the choice
         sas_meta: ParsedSASMetadata | None = None
         if request.source_type.value == "SAS_CODE":
             sas_meta = parse_sas_metadata(request.source_content)
@@ -85,7 +82,6 @@ class AgentOrchestrator:
 
         user_message = _build_user_message(request, rag_ctx, sas_meta)
 
-        # LLM call with validation retry
         diagram, usage = await self._call_with_validation_retry(
             model=model,
             user_message=user_message,
@@ -121,14 +117,13 @@ class AgentOrchestrator:
     def _select_model(self, req: DiagramRequest, complexity: str = "low") -> tuple[str, bool]:
         """Return (model_name, auto_promoted). Explicit flags beat auto-selection."""
         if req.use_complex_model:
-            return self._settings.openai_model_complex, False
+            return self._settings.anthropic_model_complex, False
         if req.use_bulk_model:
-            return self._settings.openai_model_bulk, False
+            return self._settings.anthropic_model_bulk, False
         if complexity == "high":
-            # Auto-promote to the complex model for ambiguous/large SAS programs
             logger.info("Auto-promoting to complex model: complexity=%s", complexity)
-            return self._settings.openai_model_complex, True
-        return self._settings.openai_model, False
+            return self._settings.anthropic_model_complex, True
+        return self._settings.anthropic_model, False
 
     async def _call_with_validation_retry(
         self,
@@ -166,62 +161,57 @@ class AgentOrchestrator:
     async def _call_llm(
         self, *, model: str, user_message: str
     ) -> tuple[str, dict[str, int]]:
-        """Single OpenAI API call with automatic retry on transient errors."""
+        """Single Anthropic API call with automatic retry on transient errors."""
         async for attempt in AsyncRetrying(
             retry=retry_if_exception_type(
-                (openai.RateLimitError, openai.InternalServerError)
+                (anthropic.RateLimitError, anthropic.InternalServerError)
             ),
             stop=stop_after_attempt(self._settings.max_retries + 1),
             wait=wait_exponential(multiplier=1, min=2, max=60),
             reraise=True,
         ):
             with attempt:
+                # System prompt with cache_control so Anthropic caches it server-side
+                system_block = [
+                    {
+                        "type": "text",
+                        "text": SYSTEM_PROMPT,
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ]
+
                 kwargs: dict[str, Any] = {
                     "model": model,
-                    "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": user_message},
-                    ],
+                    "system": system_block,
+                    "messages": [{"role": "user", "content": user_message}],
                 }
 
-                if _is_reasoning_model(model):
-                    # Reasoning models (o4-mini, o3, o1) share max_completion_tokens
-                    # across internal chain-of-thought AND the final reply.
-                    # Using max_tokens (4096) leaves no budget for output after thinking.
-                    kwargs["max_completion_tokens"] = self._settings.max_reasoning_tokens
+                if _is_thinking_model(model):
+                    # claude-opus-4-7: extended thinking — no temperature allowed
+                    kwargs["max_tokens"] = self._settings.max_thinking_tokens
+                    kwargs["thinking"] = {"type": "adaptive"}
                 else:
-                    # Standard models: temperature=0 → deterministic for audit
                     kwargs["max_tokens"] = self._settings.max_tokens
                     kwargs["temperature"] = self._settings.temperature
 
-                response = await self._client.chat.completions.create(**kwargs)
+                response = await self._client.messages.create(**kwargs)
 
-        choice = response.choices[0]
-        finish_reason = getattr(choice, "finish_reason", "unknown")
-        text = choice.message.content
-
+        # Extract text from response (thinking models may include a thinking block first)
+        text = next(
+            (block.text for block in response.content if block.type == "text"),
+            None,
+        )
         if not text:
             raise ValueError(
-                f"Model returned no content (finish_reason={finish_reason!r}). "
-                f"Model: {model}. "
-                "For reasoning models this usually means max_completion_tokens was too low."
+                f"Model returned no text content. Model: {model}. "
+                "For thinking models this usually means max_tokens was too low."
             )
 
-        # Extract OpenAI automatic cache hit stats (available on eligible models)
-        cached_tokens = 0
-        if (
-            hasattr(response.usage, "prompt_tokens_details")
-            and response.usage.prompt_tokens_details is not None
-        ):
-            cached_tokens = getattr(
-                response.usage.prompt_tokens_details, "cached_tokens", 0
-            ) or 0
-
         usage = {
-            "input_tokens": response.usage.prompt_tokens,
-            "output_tokens": response.usage.completion_tokens,
-            "cache_read_input_tokens": cached_tokens,
-            "cache_creation_input_tokens": 0,
+            "input_tokens": response.usage.input_tokens,
+            "output_tokens": response.usage.output_tokens,
+            "cache_read_input_tokens": getattr(response.usage, "cache_read_input_tokens", 0) or 0,
+            "cache_creation_input_tokens": getattr(response.usage, "cache_creation_input_tokens", 0) or 0,
         }
         return text, usage
 
@@ -230,7 +220,6 @@ class AgentOrchestrator:
 
 
 def _hash_input(req: DiagramRequest) -> str:
-    """SHA-256 of the normalised request for audit reproducibility."""
     payload = (
         f"{req.mode.value}|{req.job_name}|{req.source_type.value}"
         f"|{req.source_content}|{req.domain_context or ''}"
@@ -251,7 +240,6 @@ def _build_user_message(
         f"SOURCE_TYPE: {req.source_type.value}",
     ]
 
-    # Give the LLM a concrete box-count target derived from static analysis
     if sas_meta is not None:
         parts.append(f"SUGGESTED_BOX_COUNT: {sas_meta.suggested_boxes}")
         parts.append(
@@ -277,7 +265,6 @@ def _build_user_message(
 
 
 def _parse_provenance(diagram: str) -> dict[str, Any]:
-    """Extract prompt version and mode from the LLM-emitted provenance footer."""
     match = _PROVENANCE_RE.search(diagram)
     if not match:
         return {"prompt_version": None, "provenance_found": False}
